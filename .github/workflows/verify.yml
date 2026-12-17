@@ -1,0 +1,32 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run tests
+        run: pytest -q
+      - name: Run entry and assert output
+        run: |
+          python main.py
+          python - <<'PY'
+          from pathlib import Path
+          from main import ENTRY
+
+          candidates = [Path("/output/entry.txt"), Path("output/entry.txt")]
+          content = next(p.read_text(encoding="utf-8") for p in candidates if p.exists())
+          assert content == ENTRY + "\n", repr(content)
+          assert 1 <= len(ENTRY) <= 280
+          assert [ENTRY.count(f"{n})") for n in (1, 2, 3)] == [1, 1, 1]
+          print(f"OK: {len(ENTRY)} chars, 3 steps")
+          PY
